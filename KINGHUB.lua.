@@ -1,0 +1,198 @@
+
+--[[
+    👑 KING HUB MOBILE
+    Para sua própria experiência Roblox
+    Instalar como LocalScript em StarterPlayerScripts
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local Settings = {
+    ESP = false,
+    Aimlock = false,
+    FOV = 180,
+    Smoothness = 0.15,
+    TeamCheck = true,
+    AimPart = "Head"
+}
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "KING_HUB"
+Gui.ResetOnSpawn = false
+Gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(240, 260)
+Main.Position = UDim2.new(0, 20, 0.3, 0)
+Main.BackgroundColor3 = Color3.fromRGB(20, 15, 30)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 14)
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(150, 60, 255)
+Stroke.Thickness = 2
+Stroke.Parent = Main
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.BackgroundColor3 = Color3.fromRGB(90, 35, 150)
+Title.Text = "👑 KING HUB"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 21
+Title.Parent = Main
+
+Instance.new("UICorner", Title)
+
+local function Button(name, y, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0.88, 0, 0, 38)
+    b.Position = UDim2.new(0.06, 0, 0, y)
+    b.BackgroundColor3 = Color3.fromRGB(65, 35, 100)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 14
+    b.Text = name
+    b.Parent = Main
+
+    Instance.new("UICorner", b)
+
+    b.Activated:Connect(callback)
+    return b
+end
+
+local EspButton
+local AimButton
+local PartButton
+
+EspButton = Button("ESP: OFF", 60, function()
+    Settings.ESP = not Settings.ESP
+    EspButton.Text = Settings.ESP and "ESP: ON" or "ESP: OFF"
+end)
+
+AimButton = Button("AIMLOCK: OFF", 108, function()
+    Settings.Aimlock = not Settings.Aimlock
+    AimButton.Text = Settings.Aimlock and "AIMLOCK: ON" or "AIMLOCK: OFF"
+end)
+
+PartButton = Button("ALVO: HEAD", 156, function()
+    Settings.AimPart =
+        Settings.AimPart == "Head" and "HumanoidRootPart" or "Head"
+
+    PartButton.Text = "ALVO: " ..
+        (Settings.AimPart == "Head" and "HEAD" or "TORSO")
+end)
+
+local FovButton = Button("FOV: 180", 204, function()
+    Settings.FOV = Settings.FOV == 180 and 250 or 180
+    FovButton.Text = "FOV: " .. Settings.FOV
+end)
+
+local function IsValid(player)
+    if player == LocalPlayer then return false end
+    if not player.Character then return false end
+
+    local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return false end
+
+    if Settings.TeamCheck and player.Team == LocalPlayer.Team then
+        return false
+    end
+
+    return true
+end
+
+-- ESP
+local function UpdateESP(player)
+    local character = player.Character
+    if not character then return end
+
+    local highlight = character:FindFirstChild("KING_ESP")
+
+    if Settings.ESP and IsValid(player) then
+        if not highlight then
+            highlight = Instance.new("Highlight")
+            highlight.Name = "KING_ESP"
+            highlight.FillColor = Color3.fromRGB(145, 50, 255)
+            highlight.OutlineColor = Color3.new(1, 1, 1)
+            highlight.Parent = character
+        end
+        highlight.Enabled = true
+    elseif highlight then
+        highlight:Destroy()
+    end
+end
+
+-- Aim Assist para testes no próprio jogo
+local function GetTarget()
+    local closest = nil
+    local shortest = Settings.FOV
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if IsValid(player) then
+            local part = player.Character:FindFirstChild(Settings.AimPart)
+
+            if part then
+                local screen, visible =
+                    Camera:WorldToViewportPoint(part.Position)
+
+                if visible then
+                    local center = Vector2.new(
+                        Camera.ViewportSize.X / 2,
+                        Camera.ViewportSize.Y / 2
+                    )
+
+                    local distance = (
+                        Vector2.new(screen.X, screen.Y) - center
+                    ).Magnitude
+
+                    if distance < shortest then
+                        shortest = distance
+                        closest = part
+                    end
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+RunService.RenderStepped:Connect(function()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            UpdateESP(player)
+        end
+    end
+
+    if Settings.Aimlock then
+        local target = GetTarget()
+
+        if target then
+            local goal = CFrame.lookAt(
+                Camera.CFrame.Position,
+                target.Position
+            )
+
+            Camera.CFrame = Camera.CFrame:Lerp(
+                goal,
+                Settings.Smoothness
+            )
+        end
+    end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
+        task.wait(1)
+        UpdateESP(player)
+    end)
+end)
+
+print("KING HUB carregado!")
